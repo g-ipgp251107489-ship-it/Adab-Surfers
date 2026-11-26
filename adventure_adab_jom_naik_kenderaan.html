@@ -1,0 +1,1750 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ADVENTURE ADAB: JOM NAIK KENDERAAN!</title>
+  <style>
+    /* ==========================================================================
+       ASAS & GAYA REKA BENTUK MESRA KANAK-KANAK (OFFLINE-READY)
+       ========================================================================== */
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --secondary: #f59e0b;
+      --secondary-dark: #d97706;
+      --success: #10b981;
+      --success-dark: #059669;
+      --danger: #ef4444;
+      --danger-dark: #dc2626;
+      --lane-a: #3b82f6;
+      --lane-b: #f59e0b;
+      --lane-c: #10b981;
+      --text-dark: #1e293b;
+      --card-bg: rgba(255, 255, 255, 0.96);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, #38bdf8 0%, #bae6fd 60%, #fde68a 100%);
+      color: var(--text-dark);
+    }
+
+    /* Kanvas Permainan Utama */
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+
+    /* Lapisan Antaramuka Pengguna (UI Overlay) */
+    #uiLayer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* ==========================================================================
+       BAR ATAS (HUD: KEMAJUAN, MARKAH & BUNYI)
+       ========================================================================== */
+    .top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.72) 0%, rgba(15, 23, 42, 0) 100%);
+      flex-wrap: wrap;
+    }
+
+    .badge-pill {
+      background: #ffffff;
+      border: 3px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-weight: 800;
+      font-size: clamp(0.85rem, 2.2vw, 1.05rem);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.25);
+    }
+
+    .badge-progress {
+      border-color: #38bdf8;
+      color: #0369a1;
+    }
+
+    .progress-bar-wrap {
+      width: 90px;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      display: none;
+    }
+
+    @media (min-width: 540px) {
+      .progress-bar-wrap {
+        display: inline-block;
+      }
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 10%;
+      background: linear-gradient(90deg, #0ea5e9, #10b981);
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .badge-score {
+      border-color: #fbbf24;
+      color: #b45309;
+      background: #fffbeb;
+    }
+
+    .score-pop {
+      animation: popScale 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    @keyframes popScale {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.28); }
+      100% { transform: scale(1); }
+    }
+
+    .btn-icon {
+      background: #ffffff;
+      border: 3px solid #cbd5e1;
+      border-radius: 50%;
+      width: 42px;
+      height: 42px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      cursor: pointer;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.25);
+      transition: transform 0.12s ease;
+    }
+
+    .btn-icon:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(15, 23, 42, 0.25);
+    }
+
+    /* ==========================================================================
+       PAPARAN SOALAN & PILIHAN JAWAPAN (3 LORONG: A, B, C)
+       ========================================================================== */
+    .question-zone {
+      width: 100%;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 4px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .question-card {
+      background: var(--card-bg);
+      border: 4px solid #3b82f6;
+      border-radius: 20px;
+      padding: 10px 16px;
+      text-align: center;
+      box-shadow: 0 6px 0 #1d4ed8, 0 10px 20px rgba(0, 0, 0, 0.22);
+      animation: slideDown 0.35s ease-out;
+    }
+
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .question-tag {
+      display: inline-block;
+      background: #dbeafe;
+      color: #1e40af;
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 2px 10px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .question-text {
+      font-size: clamp(1rem, 2.7vw, 1.32rem);
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.3;
+    }
+
+    /* Kad Pilihan Jawapan Sejajar Dengan 3 Lorong */
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .option-pill {
+      background: rgba(255, 255, 255, 0.95);
+      border-radius: 16px;
+      padding: 8px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+      min-height: 64px;
+      position: relative;
+    }
+
+    .option-pill[data-lane="0"] {
+      border: 3px solid var(--lane-a);
+      box-shadow: 0 4px 0 #1d4ed8;
+    }
+
+    .option-pill[data-lane="1"] {
+      border: 3px solid var(--lane-b);
+      box-shadow: 0 4px 0 #b45309;
+    }
+
+    .option-pill[data-lane="2"] {
+      border: 3px solid var(--lane-c);
+      box-shadow: 0 4px 0 #047857;
+    }
+
+    .option-pill.active-lane {
+      transform: translateY(-3px) scale(1.03);
+      background: #fef9c3;
+    }
+
+    .option-letter {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      color: #fff;
+      font-weight: 900;
+      font-size: 0.88rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 4px;
+      flex-shrink: 0;
+    }
+
+    .option-pill[data-lane="0"] .option-letter { background: var(--lane-a); }
+    .option-pill[data-lane="1"] .option-letter { background: var(--lane-b); }
+    .option-pill[data-lane="2"] .option-letter { background: var(--lane-c); }
+
+    .option-label {
+      font-size: clamp(0.75rem, 2vw, 0.92rem);
+      font-weight: 700;
+      color: #1e293b;
+      line-height: 1.2;
+    }
+
+    /* ==========================================================================
+       KAWALAN BAWAH (BUTANG KIRI / KANAN & ARAHAN)
+       ========================================================================== */
+    .bottom-controls {
+      padding: 12px 18px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 680px;
+      width: 100%;
+      margin: 0 auto;
+      gap: 12px;
+    }
+
+    .steer-btn {
+      flex: 1;
+      max-width: 150px;
+      height: 58px;
+      border-radius: 20px;
+      border: 4px solid #ffffff;
+      background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+      color: #ffffff;
+      font-size: 1.45rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #1e3a8a, 0 8px 16px rgba(0, 0, 0, 0.3);
+      transition: transform 0.1s ease;
+    }
+
+    .steer-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #1e3a8a;
+    }
+
+    .steer-hint {
+      background: rgba(15, 23, 42, 0.72);
+      color: #f8fafc;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-align: center;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+    }
+
+    /* ==========================================================================
+       MODAL SKRIN MULA, MAKLUM BALAS JAWAPAN & SKRIN KEMENANGAN
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      animation: fadeIn 0.25s ease;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal-card {
+      background: #ffffff;
+      border-radius: 28px;
+      border: 5px solid #fbbf24;
+      max-width: 520px;
+      width: 100%;
+      padding: 24px 22px;
+      text-align: center;
+      box-shadow: 0 10px 0 #d97706, 0 20px 40px rgba(0, 0, 0, 0.4);
+      animation: bounceIn 0.38s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      position: relative;
+    }
+
+    .modal-card.correct-theme {
+      border-color: #10b981;
+      box-shadow: 0 10px 0 #047857, 0 20px 40px rgba(0, 0, 0, 0.4);
+    }
+
+    .modal-card.wrong-theme {
+      border-color: #ef4444;
+      box-shadow: 0 10px 0 #b91c1c, 0 20px 40px rgba(0, 0, 0, 0.4);
+    }
+
+    @keyframes bounceIn {
+      0% { opacity: 0; transform: scale(0.82); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    .game-logo-badge {
+      display: inline-block;
+      background: linear-gradient(90deg, #10b981, #059669);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 0.85rem;
+      padding: 5px 14px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+      letter-spacing: 0.5px;
+    }
+
+    .game-main-title {
+      font-size: clamp(1.45rem, 4.5vw, 2.05rem);
+      font-weight: 900;
+      color: #1e3a8a;
+      line-height: 1.15;
+      margin-bottom: 8px;
+      text-shadow: 0 2px 0 #bfdbfe;
+    }
+
+    .game-subtitle {
+      font-size: 0.98rem;
+      color: #475569;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .instruction-box {
+      background: #f0f9ff;
+      border: 2px dashed #38bdf8;
+      border-radius: 18px;
+      padding: 12px 14px;
+      text-align: left;
+      font-size: 0.9rem;
+      color: #0f172a;
+      margin-bottom: 18px;
+      line-height: 1.45;
+    }
+
+    .instruction-box li {
+      margin-left: 18px;
+      margin-bottom: 4px;
+    }
+
+    .btn-primary-3d {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 14px 22px;
+      font-size: 1.2rem;
+      font-weight: 900;
+      color: #ffffff;
+      background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
+      border: 4px solid #ffffff;
+      border-radius: 20px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #15803d, 0 10px 20px rgba(22, 163, 74, 0.35);
+      transition: transform 0.12s ease;
+      font-family: inherit;
+    }
+
+    .btn-primary-3d:hover {
+      filter: brightness(1.05);
+    }
+
+    .btn-primary-3d:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #15803d;
+    }
+
+    .btn-retry-3d {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      box-shadow: 0 6px 0 #b45309, 0 10px 20px rgba(217, 119, 6, 0.35);
+    }
+
+    .btn-retry-3d:active {
+      box-shadow: 0 2px 0 #b45309;
+    }
+
+    .feedback-emoji {
+      font-size: 3.4rem;
+      line-height: 1;
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    .feedback-title {
+      font-size: 1.45rem;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+
+    .feedback-desc {
+      font-size: 0.98rem;
+      color: #334155;
+      background: #f8fafc;
+      border-radius: 16px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      border: 2px solid #e2e8f0;
+      line-height: 1.45;
+    }
+
+    .final-score-box {
+      background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+      border: 4px solid #f59e0b;
+      border-radius: 22px;
+      padding: 14px;
+      margin: 12px 0;
+    }
+
+    .final-score-num {
+      font-size: 2.5rem;
+      font-weight: 900;
+      color: #b45309;
+      line-height: 1.1;
+    }
+
+    .stars-row {
+      font-size: 2rem;
+      margin: 6px 0;
+      letter-spacing: 4px;
+    }
+
+    .rank-badge {
+      display: inline-block;
+      background: #1e3a8a;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 0.95rem;
+      padding: 6px 16px;
+      border-radius: 999px;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Kanvas Grafik 3D Perspektif -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Lapisan UI Permainan -->
+  <div id="uiLayer">
+    <!-- Bar Atas: Kemajuan Soalan, Markah & Butang Bunyi -->
+    <header class="top-hud">
+      <div class="badge-pill badge-progress interactive">
+        <span>🚩 <span id="progressText">Soalan 1/10</span></span>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <div class="badge-pill badge-score interactive" id="scoreBadge">
+        <span>⭐ Markah: <span id="scoreText">0</span></span>
+      </div>
+
+      <button class="btn-icon interactive" id="soundToggleBtn" title="Hidup/Matikan Bunyi" aria-label="Togol Bunyi">
+        🔊
+      </button>
+    </header>
+
+    <!-- Zon Soalan & Pilihan Jawapan (A, B, C) -->
+    <section class="question-zone hidden" id="questionZone">
+      <div class="question-card">
+        <div class="question-tag" id="questionTag">Peringkat 1 daripada 10</div>
+        <h2 class="question-text" id="questionText">Memuatkan soalan...</h2>
+      </div>
+
+      <div class="options-grid interactive" id="optionsGrid">
+        <button type="button" class="option-pill" data-lane="0" id="optCard0">
+          <span class="option-letter">A</span>
+          <span class="option-label" id="optLabel0">Pilihan A</span>
+        </button>
+        <button type="button" class="option-pill" data-lane="1" id="optCard1">
+          <span class="option-letter">B</span>
+          <span class="option-label" id="optLabel1">Pilihan B</span>
+        </button>
+        <button type="button" class="option-pill" data-lane="2" id="optCard2">
+          <span class="option-letter">C</span>
+          <span class="option-label" id="optLabel2">Pilihan C</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Kawalan Bawah: Butang Kiri / Kanan untuk Telefon Pintar & Tablet -->
+    <footer class="bottom-controls hidden" id="bottomControls">
+      <button type="button" class="steer-btn interactive" id="btnLeft" aria-label="Ke Kiri">
+        ⬅️ KIRI
+      </button>
+      <div class="steer-hint">
+        Tukar lorong untuk pilih jawapan!
+      </div>
+      <button type="button" class="steer-btn interactive" id="btnRight" aria-label="Ke Kanan">
+        KANAN ➡️
+      </button>
+    </footer>
+  </div>
+
+  <!-- ========================================================================
+       1. SKRIN MULA (START SCREEN)
+       ======================================================================== -->
+  <div class="modal-backdrop" id="startModal">
+    <div class="modal-card">
+      <div class="game-logo-badge">🕌 PENDIDIKAN ISLAM TAHUN 5</div>
+      <h1 class="game-main-title">ADVENTURE ADAB:<br>JOM NAIK KENDERAAN!</h1>
+      <p class="game-subtitle">Lari, Elak & Pilih Jawapan Beradab di Jalan Raya!</p>
+
+      <div class="instruction-box">
+        <strong>🎮 Cara Bermain:</strong>
+        <ul>
+          <li>Gunakan kekunci <strong>Anak Panah Kiri (⬅️) & Kanan (➡️)</strong>, sapu skrin (swipe), atau tekan butang lorong <strong>A, B, C</strong>.</li>
+          <li>Arahkan murid berlari masuk ke pintu gerbang jawapan yang betul!</li>
+          <li>Jawapan betul pada percubaan pertama mendapat <strong>+10 mata</strong> (Jumlah: 100 mata).</li>
+        </ul>
+      </div>
+
+      <button type="button" class="btn-primary-3d" id="startBtn">
+        🚀 MULA BERMAIN
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       2. MODAL MAKLUM BALAS JAWAPAN (BETUL / SALAH)
+       ======================================================================== -->
+  <div class="modal-backdrop hidden" id="feedbackModal">
+    <div class="modal-card" id="feedbackCard">
+      <span class="feedback-emoji" id="feedbackEmoji">🎉</span>
+      <h2 class="feedback-title" id="feedbackTitle">Tahniah! Jawapan Betul!</h2>
+      <p class="feedback-desc" id="feedbackDesc">Penerangan jawapan di sini.</p>
+      <button type="button" class="btn-primary-3d" id="feedbackActionBtn">
+        TERUSKAN ➡️
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       3. SKRIN KEMENANGAN AKHIR (VICTORY SCREEN)
+       ======================================================================== -->
+  <div class="modal-backdrop hidden" id="victoryModal">
+    <div class="modal-card">
+      <div class="game-logo-badge">🏆 MISI TAMAT DENGAN JAYANYA!</div>
+      <h2 class="game-main-title" style="font-size: 1.7rem;">TAHNIAH! ANDA HEBAT!</h2>
+      <p class="game-subtitle" style="margin-bottom: 6px;">
+        Anda telah berjaya menamatkan pengembaraan <strong>Adab Menaiki Kenderaan</strong>!
+      </p>
+
+      <div class="final-score-box">
+        <div style="font-size: 0.9rem; font-weight: 800; color: #78350f;">JUMLAH MARKAH ANDA</div>
+        <div class="final-score-num" id="finalScoreText">100 / 100</div>
+        <div class="stars-row" id="finalStars">⭐⭐⭐⭐⭐</div>
+        <div class="rank-badge" id="finalRankText">Cemerlang! Murid Beradab Mulia</div>
+      </div>
+
+      <p id="finalEncouragement" style="font-size: 0.92rem; color: #334155; margin-bottom: 16px; font-weight: 700;">
+        Teruskan mengamalkan adab menaiki kenderaan dalam kehidupan seharian!
+      </p>
+
+      <button type="button" class="btn-primary-3d" id="restartBtn">
+        🔄 MAIN SEMULA
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * ADVENTURE ADAB: JOM NAIK KENDERAAN!
+     * Permainan Pendidikan Interaktif Endless Runner (3D Perspektif Kanvas 2D)
+     * Sasaran: Murid Pendidikan Islam Tahun 5
+     * ============================================================================
+     */
+
+    // --------------------------------------------------------------------------
+    // 1. KANDUNGAN 10 SOALAN PENDIDIKAN ISLAM TAHUN 5 (ADAB MENAIKI KENDERAAN)
+    // --------------------------------------------------------------------------
+    const QUESTIONS = [
+      {
+        question: "Apakah yang perlu dilakukan sebelum menaiki kenderaan?",
+        options: ["Membaca doa", "Terus duduk", "Bermain-main"],
+        correctIndex: 0, // A
+        explanation: "Kita hendaklah membaca doa sebelum menaiki kenderaan agar perjalanan diberkati dan dilindungi oleh Allah SWT."
+      },
+      {
+        question: "Apakah adab ketika menaiki kenderaan?",
+        options: ["Menjerit", "Membaca Bismillah", "Bergaduh"],
+        correctIndex: 1, // B
+        explanation: "Memulakan langkah menaiki kenderaan dengan membaca 'Bismillah' adalah sunnah dan adab yang mulia."
+      },
+      {
+        question: "Apakah yang perlu dilakukan selepas duduk di dalam kenderaan?",
+        options: ["Membaca doa menaiki kenderaan", "Mengganggu pemandu", "Membuka pintu"],
+        correctIndex: 0, // A
+        explanation: "Selepas duduk dengan tertib dan memakai tali pinggang keledar, kita disunatkan membaca doa menaiki kenderaan."
+      },
+      {
+        question: "Bagaimanakah sikap kita terhadap pemandu?",
+        options: ["Mengganggunya", "Menghormati dan tidak mengganggunya", "Menjerit kepadanya"],
+        correctIndex: 1, // B
+        explanation: "Menghormati pemandu dan tidak membuat bising membantu pemandu memberi tumpuan demi keselamatan semua penumpang."
+      },
+      {
+        question: "Apakah yang perlu dilakukan apabila melihat kemalangan?",
+        options: ["Mengejek mangsa", "Mengambil gambar sahaja", "Mendoakan keselamatan dan membantu mengikut kemampuan"],
+        correctIndex: 2, // C
+        explanation: "Islam mengajar kita supaya prihatin, mendoakan keselamatan mangsa, dan menghulurkan bantuan mengikut kemampuan."
+      },
+      {
+        question: "Mengapakah kita perlu menjaga kebersihan kenderaan?",
+        options: ["Supaya perjalanan selesa", "Supaya kenderaan kotor", "Supaya orang lain marah"],
+        correctIndex: 0, // A
+        explanation: "Kenderaan yang bersih menjadikan suasana perjalanan lebih selesa, sihat dan menyenangkan hati semua penumpang."
+      },
+      {
+        question: "Apakah yang perlu dilakukan apabila sampai ke destinasi?",
+        options: ["Terus berlari", "Mengucapkan syukur kepada Allah SWT", "Menjerit"],
+        correctIndex: 1, // B
+        explanation: "Kita hendaklah mengucapkan syukur (Alhamdulillah) kepada Allah SWT kerana selamat tiba ke destinasi yang dituju."
+      },
+      {
+        question: "Apakah tindakan yang betul ketika berada di dalam kenderaan?",
+        options: ["Membuang sampah", "Berdiri tanpa sebab", "Menjaga keselamatan dan kesopanan"],
+        correctIndex: 2, // C
+        explanation: "Sentiasa duduk dengan sopan, memakai tali pinggang keledar, dan menjaga keselamatan diri sepanjang perjalanan."
+      },
+      {
+        question: "Apakah tujuan membaca doa menaiki kenderaan?",
+        options: ["Memohon perlindungan dan keselamatan daripada Allah SWT", "Mempercepatkan perjalanan", "Menghiburkan penumpang"],
+        correctIndex: 0, // A
+        explanation: "Doa menaiki kenderaan bertujuan memohon perlindungan, keselamatan dan rahmat daripada Allah SWT sepanjang perjalanan."
+      },
+      {
+        question: "Apakah yang menunjukkan kita mengamalkan adab menaiki kenderaan?",
+        options: ["Mengganggu penumpang lain", "Menjaga keselamatan, membaca doa dan bersyukur", "Membuang sampah melalui tingkap"],
+        correctIndex: 1, // B
+        explanation: "Mengamalkan doa, menjaga keselamatan serta bersyukur apabila tiba adalah bukti kita beradab ketika menaiki kenderaan."
+      }
+    ];
+
+    // --------------------------------------------------------------------------
+    // 2. PENJANA KESAN BUNYI WEB AUDIO API (100% OFFLINE TANPA FAIL LUAR)
+    // --------------------------------------------------------------------------
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playTone(freq, type, duration, startTimeOffset = 0, volume = 0.15) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime + startTimeOffset;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      playLaneSwitch() {
+        this.playTone(320, "sine", 0.09, 0, 0.12);
+        this.playTone(480, "sine", 0.08, 0.04, 0.1);
+      }
+
+      playCorrect() {
+        // Melodi ceria C-E-G-C
+        this.playTone(523.25, "triangle", 0.14, 0.00, 0.2);
+        this.playTone(659.25, "triangle", 0.14, 0.10, 0.2);
+        this.playTone(783.99, "triangle", 0.14, 0.20, 0.2);
+        this.playTone(1046.50, "triangle", 0.35, 0.30, 0.22);
+      }
+
+      playWrong() {
+        // Bunyi lembut menandakan cuba lagi
+        this.playTone(260, "sawtooth", 0.18, 0.00, 0.12);
+        this.playTone(210, "sawtooth", 0.26, 0.14, 0.12);
+      }
+
+      playVictory() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          this.playTone(n, "triangle", 0.22, idx * 0.13, 0.22);
+        });
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    // --------------------------------------------------------------------------
+    // 3. PEMBOLEHUBAH KEADAAN PERMAINAN & ELEMEN DOM
+    // --------------------------------------------------------------------------
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const ui = {
+      startModal: document.getElementById("startModal"),
+      startBtn: document.getElementById("startBtn"),
+      questionZone: document.getElementById("questionZone"),
+      bottomControls: document.getElementById("bottomControls"),
+      progressText: document.getElementById("progressText"),
+      progressFill: document.getElementById("progressFill"),
+      scoreText: document.getElementById("scoreText"),
+      scoreBadge: document.getElementById("scoreBadge"),
+      soundToggleBtn: document.getElementById("soundToggleBtn"),
+      questionTag: document.getElementById("questionTag"),
+      questionText: document.getElementById("questionText"),
+      optCards: [
+        document.getElementById("optCard0"),
+        document.getElementById("optCard1"),
+        document.getElementById("optCard2")
+      ],
+      optLabels: [
+        document.getElementById("optLabel0"),
+        document.getElementById("optLabel1"),
+        document.getElementById("optLabel2")
+      ],
+      btnLeft: document.getElementById("btnLeft"),
+      btnRight: document.getElementById("btnRight"),
+      feedbackModal: document.getElementById("feedbackModal"),
+      feedbackCard: document.getElementById("feedbackCard"),
+      feedbackEmoji: document.getElementById("feedbackEmoji"),
+      feedbackTitle: document.getElementById("feedbackTitle"),
+      feedbackDesc: document.getElementById("feedbackDesc"),
+      feedbackActionBtn: document.getElementById("feedbackActionBtn"),
+      victoryModal: document.getElementById("victoryModal"),
+      finalScoreText: document.getElementById("finalScoreText"),
+      finalStars: document.getElementById("finalStars"),
+      finalRankText: document.getElementById("finalRankText"),
+      finalEncouragement: document.getElementById("finalEncouragement"),
+      restartBtn: document.getElementById("restartBtn")
+    };
+
+    const STATE = {
+      START: "START",
+      RUNNING: "RUNNING",
+      FEEDBACK: "FEEDBACK",
+      VICTORY: "VICTORY"
+    };
+
+    let gameState = STATE.START;
+    let currentQuestionIdx = 0;
+    let score = 0;
+    let firstAttemptForQuestion = true;
+    let lastAnswerWasCorrect = false;
+
+    // Kedudukan watak (Lorong: 0 = Kiri, 1 = Tengah, 2 = Kanan)
+    let targetLane = 1;
+    let currentLanePos = 1; // Nilai lancar antara 0 hingga 2
+    let runCycle = 0;
+    let roadScroll = 0;
+
+    // Kedudukan pintu gerbang soalan (z: 1.0 = jauh di ufuk, 0.0 = tiba di pemain)
+    let gateZ = 1.0;
+    const GATE_SPEED = 0.0033; // Kelajuan sederhana supaya murid sempat membaca & memilih
+
+    // Objek hiasan persekitaran & partikel
+    let sceneryObjects = [];
+    let decorativeCars = [];
+    let particles = [];
+    let confetti = [];
+    let clouds = [];
+
+    // --------------------------------------------------------------------------
+    // 4. PENYELARASAN SAIZ KANVAS RESPONSIF
+    // --------------------------------------------------------------------------
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    // --------------------------------------------------------------------------
+    // 5. INISIALISASI OBJEK PERSEKITARAN (BANGUNAN, POKOK, KERETA & AWAN)
+    // --------------------------------------------------------------------------
+    function initEnvironment() {
+      sceneryObjects = [];
+      for (let i = 0; i < 14; i++) {
+        const z = i / 14;
+        sceneryObjects.push({
+          z,
+          side: -1,
+          type: i % 3 === 0 ? "tree" : "building",
+          color: ["#f87171", "#60a5fa", "#fbbf24", "#a78bfa", "#34d399"][i % 5],
+          heightFactor: 0.7 + (i % 4) * 0.22
+        });
+        sceneryObjects.push({
+          z,
+          side: 1,
+          type: i % 3 === 1 ? "tree" : "building",
+          color: ["#38bdf8", "#fb923c", "#4ade80", "#f472b6", "#facc15"][i % 5],
+          heightFactor: 0.75 + ((i + 2) % 4) * 0.2
+        });
+      }
+
+      decorativeCars = [
+        { z: 0.25, side: -1, color: "#ef4444", speed: 0.004 },
+        { z: 0.72, side: 1, color: "#eab308", speed: 0.0055 }
+      ];
+
+      clouds = [
+        { x: 0.15, y: 0.12, scale: 1.0, speed: 0.00012 },
+        { x: 0.52, y: 0.08, scale: 1.25, speed: 0.00009 },
+        { x: 0.84, y: 0.15, scale: 0.85, speed: 0.00015 }
+      ];
+    }
+
+    initEnvironment();
+
+    // --------------------------------------------------------------------------
+    // 6. LOGIK KAWALAN PEMAIN (PAPAN KEKUNCI, SENTUHAN SWIPE & KLIK LORONG)
+    // --------------------------------------------------------------------------
+    function setLane(newLane) {
+      const clamped = Math.max(0, Math.min(2, newLane));
+      if (clamped !== targetLane) {
+        targetLane = clamped;
+        sfx.playLaneSwitch();
+        highlightActiveLaneCard();
+      }
+    }
+
+    function moveLeft() {
+      if (gameState !== STATE.RUNNING) return;
+      setLane(targetLane - 1);
+    }
+
+    function moveRight() {
+      if (gameState !== STATE.RUNNING) return;
+      setLane(targetLane + 1);
+    }
+
+    function highlightActiveLaneCard() {
+      ui.optCards.forEach((card, idx) => {
+        if (idx === targetLane) {
+          card.classList.add("active-lane");
+        } else {
+          card.classList.remove("active-lane");
+        }
+      });
+    }
+
+    // Kekunci Anak Panah Kiri / Kanan & A / D
+    window.addEventListener("keydown", (e) => {
+      if (gameState === STATE.RUNNING) {
+        if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+          e.preventDefault();
+          moveLeft();
+        } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+          e.preventDefault();
+          moveRight();
+        }
+      } else if (gameState === STATE.FEEDBACK && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        ui.feedbackActionBtn.click();
+      }
+    });
+
+    // Butang Kiri / Kanan di Skrin
+    ui.btnLeft.addEventListener("click", moveLeft);
+    ui.btnRight.addEventListener("click", moveRight);
+
+    // Klik terus pada kad pilihan jawapan A, B, atau C
+    ui.optCards.forEach((card) => {
+      card.addEventListener("click", () => {
+        if (gameState !== STATE.RUNNING) return;
+        const lane = parseInt(card.getAttribute("data-lane"), 10);
+        setLane(lane);
+      });
+    });
+
+    // Sokongan Touch Swipe pada skrin telefon pintar
+    let touchStartX = 0;
+    let touchStartY = 0;
+
+    canvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length > 0) {
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+
+    canvas.addEventListener("touchend", (e) => {
+      if (gameState !== STATE.RUNNING || e.changedTouches.length === 0) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+
+      if (Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy)) {
+        if (dx < 0) moveLeft();
+        else moveRight();
+      } else {
+        // Jika pengguna mengetik (tap) bahagian kiri/tengah/kanan kanvas jalan
+        const tapX = e.changedTouches[0].clientX;
+        const w = window.innerWidth;
+        if (tapX < w * 0.36) setLane(0);
+        else if (tapX > w * 0.64) setLane(2);
+        else setLane(1);
+      }
+    }, { passive: true });
+
+    // Klik terus pada 3 bahagian lorong di atas kanvas
+    canvas.addEventListener("click", (e) => {
+      if (gameState !== STATE.RUNNING) return;
+      const w = window.innerWidth;
+      if (e.clientX < w * 0.36) setLane(0);
+      else if (e.clientX > w * 0.64) setLane(2);
+      else setLane(1);
+    });
+
+    // Togol Bunyi
+    ui.soundToggleBtn.addEventListener("click", () => {
+      const isMuted = sfx.toggleMute();
+      ui.soundToggleBtn.textContent = isMuted ? "🔇" : "🔊";
+    });
+
+    // --------------------------------------------------------------------------
+    // 7. ALIRAN PERMAINAN: MULA, SOALAN, PENILAIAN JAWAPAN & TAMAT
+    // --------------------------------------------------------------------------
+    function startGame() {
+      sfx.init();
+      sfx.playLaneSwitch();
+
+      currentQuestionIdx = 0;
+      score = 0;
+      targetLane = 1;
+      currentLanePos = 1;
+      particles = [];
+      confetti = [];
+
+      updateScoreDisplay(false);
+      ui.startModal.classList.add("hidden");
+      ui.victoryModal.classList.add("hidden");
+      ui.feedbackModal.classList.add("hidden");
+      ui.questionZone.classList.remove("hidden");
+      ui.bottomControls.classList.remove("hidden");
+
+      loadQuestion(0);
+      gameState = STATE.RUNNING;
+    }
+
+    function loadQuestion(index) {
+      const q = QUESTIONS[index];
+      firstAttemptForQuestion = true;
+      gateZ = 1.0;
+
+      ui.progressText.textContent = `Soalan ${index + 1}/${QUESTIONS.length}`;
+      ui.progressFill.style.width = `${((index + 1) / QUESTIONS.length) * 100}%`;
+      ui.questionTag.textContent = `Peringkat ${index + 1} daripada ${QUESTIONS.length}`;
+      ui.questionText.textContent = q.question;
+
+      q.options.forEach((optText, idx) => {
+        ui.optLabels[idx].textContent = optText;
+      });
+
+      highlightActiveLaneCard();
+    }
+
+    function updateScoreDisplay(animate = true) {
+      ui.scoreText.textContent = score;
+      if (animate) {
+        ui.scoreBadge.classList.remove("score-pop");
+        void ui.scoreBadge.offsetWidth; // trigger reflow
+        ui.scoreBadge.classList.add("score-pop");
+      }
+    }
+
+    function spawnCelebrationParticles() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const originX = w * (0.32 + targetLane * 0.18);
+      const originY = h * 0.72;
+      const colors = ["#fbbf24", "#10b981", "#3b82f6", "#f43f5e", "#a855f7"];
+
+      for (let i = 0; i < 42; i++) {
+        const angle = (Math.PI * 2 * i) / 42 + (Math.random() - 0.5) * 0.3;
+        const speed = 3 + Math.random() * 6.5;
+        particles.push({
+          x: originX,
+          y: originY,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 3.5,
+          size: 5 + Math.random() * 6,
+          color: colors[i % colors.length],
+          life: 1.0
+        });
+      }
+    }
+
+    function evaluateGateCollision() {
+      const q = QUESTIONS[currentQuestionIdx];
+      const isCorrect = targetLane === q.correctIndex;
+      gameState = STATE.FEEDBACK;
+      lastAnswerWasCorrect = isCorrect;
+
+      if (isCorrect) {
+        sfx.playCorrect();
+        spawnCelebrationParticles();
+
+        let earnedText = "";
+        if (firstAttemptForQuestion) {
+          score += 10;
+          updateScoreDisplay(true);
+          earnedText = " (+10 Mata!)";
+        } else {
+          earnedText = " (Percubaan Semula Berjaya!)";
+        }
+
+        ui.feedbackCard.className = "modal-card correct-theme";
+        ui.feedbackEmoji.textContent = "🌟🎉";
+        ui.feedbackTitle.style.color = "#059669";
+        ui.feedbackTitle.textContent = `Tahniah! Jawapan Betul!${earnedText}`;
+        ui.feedbackDesc.innerHTML = `<strong>Jawapan: ${["A", "B", "C"][q.correctIndex]}. ${q.options[q.correctIndex]}</strong><br><br>${q.explanation}`;
+        ui.feedbackActionBtn.className = "btn-primary-3d";
+        ui.feedbackActionBtn.textContent =
+          currentQuestionIdx + 1 < QUESTIONS.length ? "SOALAN SETERUSNYA ➡️" : "LIHAT KEPUTUSAN 🏆";
+      } else {
+        sfx.playWrong();
+        firstAttemptForQuestion = false;
+
+        ui.feedbackCard.className = "modal-card wrong-theme";
+        ui.feedbackEmoji.textContent = "🤔💡";
+        ui.feedbackTitle.style.color = "#dc2626";
+        ui.feedbackTitle.textContent = "Kurang Tepat! Cuba Lagi ya!";
+        ui.feedbackDesc.innerHTML = `Anda memilih <strong>${["A", "B", "C"][targetLane]}. ${q.options[targetLane]}</strong>.<br><br><strong>Penerangan Adab:</strong> ${q.explanation}<br><br><em>Sila pilih jawapan yang betul untuk meneruskan perjalanan!</em>`;
+        ui.feedbackActionBtn.className = "btn-primary-3d btn-retry-3d";
+        ui.feedbackActionBtn.textContent = "🔄 CUBA LAGI SOALAN INI";
+      }
+
+      ui.feedbackModal.classList.remove("hidden");
+    }
+
+    ui.feedbackActionBtn.addEventListener("click", () => {
+      ui.feedbackModal.classList.add("hidden");
+
+      if (lastAnswerWasCorrect) {
+        currentQuestionIdx++;
+        if (currentQuestionIdx >= QUESTIONS.length) {
+          showVictoryScreen();
+        } else {
+          loadQuestion(currentQuestionIdx);
+          gameState = STATE.RUNNING;
+        }
+      } else {
+        // Ulang semula soalan yang sama supaya pemain memilih jawapan yang betul
+        gateZ = 1.0;
+        gameState = STATE.RUNNING;
+      }
+    });
+
+    function showVictoryScreen() {
+      gameState = STATE.VICTORY;
+      sfx.playVictory();
+      ui.questionZone.classList.add("hidden");
+      ui.bottomControls.classList.add("hidden");
+
+      ui.finalScoreText.textContent = `${score} / 100`;
+
+      let stars = "⭐⭐⭐⭐⭐";
+      let rank = "Cemerlang! Murid Beradab Mulia 🌟";
+      let msg = "Masya-Allah! Anda menguasai semua adab menaiki kenderaan dengan sangat baik!";
+
+      if (score >= 80) {
+        stars = "⭐⭐⭐⭐⭐";
+        rank = "Cemerlang! Murid Beradab Mulia 🌟";
+        msg = "Masya-Allah! Anda sangat cemerlang dalam mengamalkan adab menaiki kenderaan!";
+      } else if (score >= 50) {
+        stars = "⭐⭐⭐⭐";
+        rank = "Bagus! Teruskan Usaha 👍";
+        msg = "Syabas! Anda memahami banyak adab menaiki kenderaan. Cuba lagi untuk skor 100/100!";
+      } else {
+        stars = "⭐⭐⭐";
+        rank = "Usaha Lagi! Mari Ulang Kaji 💪";
+        msg = "Jangan putus asa! Teruskan belajar dan amalkan doa serta adab ketika menaiki kenderaan.";
+      }
+
+      ui.finalStars.textContent = stars;
+      ui.finalRankText.textContent = rank;
+      ui.finalEncouragement.textContent = msg;
+
+      // Hasilkan konfeti berwarna-warni di skrin kemenangan
+      confetti = [];
+      const colors = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#ec4899", "#8b5cf6"];
+      for (let i = 0; i < 120; i++) {
+        confetti.push({
+          x: Math.random() * window.innerWidth,
+          y: Math.random() * -window.innerHeight,
+          w: 8 + Math.random() * 8,
+          h: 6 + Math.random() * 6,
+          vy: 2 + Math.random() * 3.5,
+          vx: (Math.random() - 0.5) * 2,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.15,
+          color: colors[i % colors.length]
+        });
+      }
+
+      ui.victoryModal.classList.remove("hidden");
+    }
+
+    ui.startBtn.addEventListener("click", startGame);
+    ui.restartBtn.addEventListener("click", startGame);
+
+    // --------------------------------------------------------------------------
+    // 8. ENJIN LUKISAN 3D PERSPEKTIF (JALAN RAYA, BANDAR, PINTU JAWAPAN & WATAK)
+    // --------------------------------------------------------------------------
+    /**
+     * Memetakan koordinat kedalaman z (0 = di hadapan pemain, 1 = ufuk jauh)
+     * kepada koordinat skrin Y serta faktor skala perspektif.
+     */
+    function projectZ(z, horizonY, groundBottomY) {
+      // Lengkung bukan linear memberikan ilusi kelajuan 3D seperti Subway Surfers
+      const p = Math.pow(1 - z, 1.65);
+      const y = horizonY + p * (groundBottomY - horizonY);
+      const scale = 0.14 + p * 0.86;
+      return { y, scale, p };
+    }
+
+    function drawSkyAndCityBackdrop(w, h, horizonY) {
+      // Langit cerah bergradasi
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+      skyGrad.addColorStop(0, "#0284c7");
+      skyGrad.addColorStop(0.55, "#38bdf8");
+      skyGrad.addColorStop(1, "#bae6fd");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, horizonY);
+
+      // Matahari ceria
+      const sunX = w * 0.85;
+      const sunY = horizonY * 0.34;
+      ctx.save();
+      ctx.fillStyle = "rgba(253, 224, 71, 0.35)";
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 32, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Awan bergerak perlahan
+      clouds.forEach((c) => {
+        c.x += c.speed;
+        if (c.x > 1.15) c.x = -0.15;
+        drawCloud(c.x * w, c.y * h, c.scale);
+      });
+
+      // Siluet bandar & masjid di kaki langit (ufuk)
+      ctx.fillStyle = "#7dd3fc";
+      const buildingCount = 14;
+      const bw = w / buildingCount;
+      for (let i = 0; i < buildingCount; i++) {
+        const bh = 28 + ((i * 23) % 45);
+        ctx.fillRect(i * bw, horizonY - bh, bw - 3, bh);
+        // Kubah masjid kartun di tengah ufuk
+        if (i === 6) {
+          ctx.beginPath();
+          ctx.arc(i * bw + bw * 0.5, horizonY - bh, bw * 0.45, Math.PI, 0);
+          ctx.fill();
+          ctx.fillRect(i * bw + bw * 0.46, horizonY - bh - bw * 0.65, bw * 0.08, bw * 0.25);
+        }
+      }
+    }
+
+    function drawCloud(x, y, scale) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.arc(20, -6, 26, 0, Math.PI * 2);
+      ctx.arc(44, 0, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawRoadAndSidewalks(w, h, horizonY) {
+      // Padang rumput hijau ceria di kiri & kanan jalan
+      const grassGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+      grassGrad.addColorStop(0, "#4ade80");
+      grassGrad.addColorStop(1, "#16a34a");
+      ctx.fillStyle = grassGrad;
+      ctx.fillRect(0, horizonY, w, h - horizonY);
+
+      const centerX = w * 0.5;
+      const roadTopHalf = Math.min(w * 0.09, 68);
+      const roadBottomHalf = Math.min(w * 0.46, 360);
+
+      // Laluan pejalan kaki (sidewalk) kiri dan kanan
+      ctx.fillStyle = "#e2e8f0";
+      ctx.beginPath();
+      ctx.moveTo(centerX - roadTopHalf * 1.25, horizonY);
+      ctx.lineTo(centerX + roadTopHalf * 1.25, horizonY);
+      ctx.lineTo(centerX + roadBottomHalf * 1.16, h);
+      ctx.lineTo(centerX - roadBottomHalf * 1.16, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Permukaan jalan raya asfalt 3 lorong
+      const roadGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+      roadGrad.addColorStop(0, "#475569");
+      roadGrad.addColorStop(1, "#1e293b");
+      ctx.fillStyle = roadGrad;
+      ctx.beginPath();
+      ctx.moveTo(centerX - roadTopHalf, horizonY);
+      ctx.lineTo(centerX + roadTopHalf, horizonY);
+      ctx.lineTo(centerX + roadBottomHalf, h);
+      ctx.lineTo(centerX - roadBottomHalf, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Bebendul jalan berwarna merah-putih beranimasi
+      const segments = 16;
+      for (let i = 0; i < segments; i++) {
+        const z1 = ((i / segments) + roadScroll) % 1;
+        const z2 = Math.min(1, z1 + 1 / segments);
+        if (z2 < z1) continue;
+
+        const p1 = projectZ(z1, horizonY, h);
+        const p2 = projectZ(z2, horizonY, h);
+
+        const isAlt = Math.floor((i + roadScroll * segments)) % 2 === 0;
+        ctx.fillStyle = isAlt ? "#ef4444" : "#ffffff";
+
+        const half1 = roadTopHalf + (roadBottomHalf - roadTopHalf) * p1.p;
+        const half2 = roadTopHalf + (roadBottomHalf - roadTopHalf) * p2.p;
+        const curbW1 = 5 * p1.scale;
+        const curbW2 = 5 * p2.scale;
+
+        // Kiri
+        ctx.beginPath();
+        ctx.moveTo(centerX - half1 - curbW1, p1.y);
+        ctx.lineTo(centerX - half1, p1.y);
+        ctx.lineTo(centerX - half2, p2.y);
+        ctx.lineTo(centerX - half2 - curbW2, p2.y);
+        ctx.closePath();
+        ctx.fill();
+
+        // Kanan
+        ctx.beginPath();
+        ctx.moveTo(centerX + half1, p1.y);
+        ctx.lineTo(centerX + half1 + curbW1, p1.y);
+        ctx.lineTo(centerX + half2 + curbW2, p2.y);
+        ctx.lineTo(centerX + half2, p2.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Garisan pemisah 3 lorong (putus-putus bergerak)
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+      for (let laneDiv of [-1 / 3, 1 / 3]) {
+        for (let i = 0; i < 12; i++) {
+          const zStart = ((i / 12) + roadScroll) % 1;
+          const zEnd = zStart + 0.045;
+          if (zEnd > 1) continue;
+
+          const p1 = projectZ(zStart, horizonY, h);
+          const p2 = projectZ(zEnd, horizonY, h);
+
+          const x1 = centerX + (roadTopHalf + (roadBottomHalf - roadTopHalf) * p1.p) * laneDiv;
+          const x2 = centerX + (roadTopHalf + (roadBottomHalf - roadTopHalf) * p2.p) * laneDiv;
+
+          ctx.lineWidth = Math.max(1.5, 5 * p1.scale);
+          ctx.beginPath();
+          ctx.moveTo(x1, p1.y);
+          ctx.lineTo(x2, p2.y);
+          ctx.stroke();
+        }
+      }
+
+      // Sorotan lorong aktif pemain
+      const activeLaneOffset = (currentLanePos - 1) * (2 / 3);
+      const laneHalfTop = roadTopHalf / 3;
+      const laneHalfBot = roadBottomHalf / 3;
+      ctx.fillStyle = "rgba(250, 204, 21, 0.14)";
+      ctx.beginPath();
+      ctx.moveTo(centerX + roadTopHalf * activeLaneOffset - laneHalfTop, horizonY);
+      ctx.lineTo(centerX + roadTopHalf * activeLaneOffset + laneHalfTop, horizonY);
+      ctx.lineTo(centerX + roadBottomHalf * activeLaneOffset + laneHalfBot, h);
+      ctx.lineTo(centerX + roadBottomHalf * activeLaneOffset - laneHalfBot, h);
+      ctx.closePath();
+      ctx.fill();
+
+      return { centerX, roadTopHalf, roadBottomHalf };
+    }
+
+    function drawSceneryAndCars(w, h, horizonY, roadInfo) {
+      // Susun dari jauh ke dekat supaya pertindihan 3D tepat
+      const sorted = [...sceneryObjects].sort((a, b) => b.z - a.z);
+
+      sorted.forEach((obj) => {
+        const { y, scale, p } = projectZ(obj.z, horizonY, h);
+        const roadHalf = roadInfo.roadTopHalf + (roadInfo.roadBottomHalf - roadInfo.roadTopHalf) * p;
+        const offsetX = roadHalf + 34 * scale + 55 * scale;
+        const x = roadInfo.centerX + obj.side * offsetX;
+
+        if (obj.type === "tree") {
+          // Batang pokok
+          ctx.fillStyle = "#78350f";
+          ctx.fillRect(x - 6 * scale, y - 34 * scale, 12 * scale, 34 * scale);
+          // Daun rimbun kartun
+          ctx.fillStyle = "#15803d";
+          ctx.beginPath();
+          ctx.arc(x, y - 46 * scale, 26 * scale, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#22c55e";
+          ctx.beginPath();
+          ctx.arc(x - 5 * scale, y - 50 * scale, 19 * scale, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Bangunan bandar berwarna ceria
+          const bw = 54 * scale;
+          const bh = 88 * scale * obj.heightFactor;
+          ctx.fillStyle = obj.color;
+          ctx.fillRect(x - bw / 2, y - bh, bw, bh);
+          ctx.strokeStyle = "rgba(15, 23, 42, 0.25)";
+          ctx.lineWidth = Math.max(1, 2 * scale);
+          ctx.strokeRect(x - bw / 2, y - bh, bw, bh);
+
+          // Tingkap bangunan
+          ctx.fillStyle = "#fef9c3";
+          const cols = 2;
+          const rows = 3;
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              ctx.fillRect(
+                x - bw * 0.32 + c * bw * 0.42,
+                y - bh * 0.85 + r * bh * 0.25,
+                bw * 0.22,
+                bh * 0.14
+              );
+            }
+          }
+        }
+      });
+
+      // Kereta kartun bergerak di tepi jalan untuk suasana trafik selamat
+      decorativeCars.forEach((car) => {
+        const { y, scale, p } = projectZ(car.z, horizonY, h);
+        const roadHalf = roadInfo.roadTopHalf + (roadInfo.roadBottomHalf - roadInfo.roadTopHalf) * p;
+        const x = roadInfo.centerX + car.side * (roadHalf + 18 * scale);
+
+        const cw = 34 * scale;
+        const ch = 22 * scale;
+        ctx.save();
+        ctx.translate(x, y);
+        // Badan kereta
+        ctx.fillStyle = car.color;
+        ctx.beginPath();
+        ctx.roundRect(-cw / 2, -ch, cw, ch * 0.65, 5 * scale);
+        ctx.fill();
+        // Bumbung kereta
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.roundRect(-cw * 0.34, -ch * 1.45, cw * 0.68, ch * 0.55, 5 * scale);
+        ctx.fill();
+        // Tayar
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(-cw * 0.3, -2 * scale, 4.5 * scale, 0, Math.PI * 2);
+        ctx.arc(cw * 0.3, -2 * scale, 4.5 * scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    /**
+     * Melukis 3 Pintu Gerbang Jawapan (A, B, C) yang menghampiri pemain dalam 3D
+     */
+    function drawAnswerGates(w, h, horizonY, roadInfo) {
+      if (gameState !== STATE.RUNNING && gameState !== STATE.FEEDBACK) return;
+
+      const { y, scale, p } = projectZ(gateZ, horizonY, h);
+      const roadHalf = roadInfo.roadTopHalf + (roadInfo.roadBottomHalf - roadInfo.roadTopHalf) * p;
+      const laneWidth = (roadHalf * 2) / 3;
+
+      const gateColors = [
+        { bg: "#2563eb", border: "#93c5fd", label: "A" },
+        { bg: "#d97706", border: "#fde047", label: "B" },
+        { bg: "#059669", border: "#6ee7b7", label: "C" }
+      ];
+
+      const q = QUESTIONS[currentQuestionIdx];
+
+      for (let lane = 0; lane < 3; lane++) {
+        const laneOffset = (lane - 1) * (2 / 3);
+        const gx = roadInfo.centerX + roadHalf * laneOffset;
+        const gw = laneWidth * 0.86;
+        const gh = 68 * scale;
+
+        const theme = gateColors[lane];
+        const isSelected = targetLane === lane;
+
+        ctx.save();
+        ctx.translate(gx, y);
+
+        // Tiang kiri & kanan pintu gerbang
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(-gw / 2, -gh, 6 * scale, gh);
+        ctx.fillRect(gw / 2 - 6 * scale, -gh, 6 * scale, gh);
+
+        // Papan sepanduk atas gerbang
+        const bannerH = 38 * scale;
+        ctx.fillStyle = theme.bg;
+        ctx.strokeStyle = isSelected ? "#fef08a" : theme.border;
+        ctx.lineWidth = (isSelected ? 4 : 2.5) * scale;
+
+        ctx.beginPath();
+        ctx.roundRect(-gw / 2, -gh - bannerH * 0.3, gw, bannerH, 8 * scale);
+        ctx.fill();
+        ctx.stroke();
+
+        // Huruf besar A / B / C pada papan gerbang
+        if (scale > 0.22) {
+          ctx.fillStyle = "#ffffff";
+          ctx.font = `900 ${Math.max(10, Math.round(20 * scale))}px "Trebuchet MS", sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(theme.label, 0, -gh + bannerH * 0.18);
+
+          // Teks ringkas pilihan di bawah huruf jika gerbang sudah cukup dekat
+          if (scale > 0.48 && q) {
+            const shortText = q.options[lane].length > 16
+              ? q.options[lane].slice(0, 15) + "…"
+              : q.options[lane];
+            ctx.font = `700 ${Math.max(8, Math.round(10 * scale))}px "Trebuchet MS", sans-serif`;
+            ctx.fillStyle = "#fef9c3";
+            ctx.fillText(shortText, 0, -gh + bannerH * 0.56);
+          }
+        }
+
+        ctx.restore();
+      }
+    }
+
+    /**
+     * Melukis Watak Kartun Murid Muslim Lelaki Bersongkok & Beg Sekolah (Pandangan Belakang 3D)
+     */
+    function drawMuslimStudentRunner(w, h, horizonY, roadInfo) {
+      const playerZ = 0.09; // Kedudukan tetap berhampiran bawah skrin
+      const { y, scale, p } = projectZ(playerZ, horizonY, h);
+      const roadHalf = roadInfo.roadTopHalf + (roadInfo.roadBottomHalf - roadInfo.roadTopHalf) * p;
+      const laneOffset = (currentLanePos - 1) * (2 / 3);
+      const px = roadInfo.centerX + roadHalf * laneOffset;
+
+      const bounce = Math.abs(Math.sin(runCycle)) * 8 * scale;
+      const legSwing = Math.sin(runCycle) * 14 * scale;
+      const tilt = (targetLane - currentLanePos) * 0.18;
+
+      ctx.save();
+      ctx.translate(px, y);
+
+      // Bayang-bayang di atas jalan raya
+      ctx.fillStyle = "rgba(15, 23, 42, 0.38)";
+      ctx.beginPath();
+      ctx.ellipse(0, 4 * scale, 26 * scale, 9 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.translate(0, -bounce);
+      ctx.rotate(tilt);
+
+      // Kaki Kiri & Kanan (Seluar Sekolah Biru Gelap + Kasut Putih)
+      ctx.fillStyle = "#1e3a8a";
+      // Kaki kiri
+      ctx.beginPath();
+      ctx.roundRect(-14 * scale, -32 * scale + legSwing * 0.5, 10 * scale, 26 * scale, 5 * scale);
+      ctx.fill();
+      // Kasut kiri
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.roundRect(-15 * scale, -10 * scale + legSwing * 0.5, 12 * scale, 8 * scale, 4 * scale);
+      ctx.fill();
+
+      // Kaki kanan
+      ctx.fillStyle = "#1e3a8a";
+      ctx.beginPath();
+      ctx.roundRect(4 * scale, -32 * scale - legSwing * 0.5, 10 * scale, 26 * scale, 5 * scale);
+      ctx.fill();
+      // Kasut kanan
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.roundRect(3 * scale, -10 * scale - legSwing * 0.5, 12 * scale, 8 * scale, 4 * scale);
+      ctx.fill();
+
+      // Lengan Kiri & Kanan berayun
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.roundRect(-24 * scale, -64 * scale - legSwing * 0.4, 8 * scale, 24 * scale, 4 * scale);
+      ctx.roundRect(16 * scale, -64 * scale + legSwing * 0.4, 8 * scale, 24 * scale, 4 * scale);
+      ctx.fill();
+
+      // Badan (Baju Sekolah / Baju Melayu Putih)
+      ctx.fillStyle = "#f8fafc";
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 2 * scale;
+      ctx.beginPath();
+      ctx.roundRect(-18 * scale, -68 * scale, 36 * scale, 38 * scale, 8 * scale);
+      ctx.fill();
+      ctx.stroke();
+
+      // Beg Sekolah Kartun Berwarna Ceria di Belakang
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.roundRect(-14 * scale, -64 * scale, 28 * scale, 28 * scale, 7 * scale);
+      ctx.fill();
+      // Poket beg kuning
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.roundRect(-10 * scale, -50 * scale, 20 * scale, 11 * scale, 4 * scale);
+      ctx.fill();
+
+      // Leher & Kepala
+      ctx.fillStyle = "#fed7aa";
+      ctx.beginPath();
+      ctx.arc(0, -82 * scale, 16 * scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rambut kemas di bahagian bawah songkok
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.arc(0, -82 * scale, 16 * scale, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.fill();
+
+      // Songkok Hitam Tradisional dengan Garis Emas
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.roundRect(-15 * scale, -104 * scale, 30 * scale, 16 * scale, [6 * scale, 6 * scale, 2 * scale, 2 * scale]);
+      ctx.fill();
+      ctx.fillStyle = "#fbbf24";
+      ctx.fillRect(-15 * scale, -91 * scale, 30 * scale, 2.5 * scale);
+
+      ctx.restore();
+    }
+
+    function drawParticlesAndConfetti() {
+      // Partikel bintang apabila jawapan betul
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vy += 0.22;
+        pt.life -= 0.025;
+
+        if (pt.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.globalAlpha = pt.life;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Konfeti kemenangan
+      if (gameState === STATE.VICTORY) {
+        confetti.forEach((c) => {
+          c.x += c.vx;
+          c.y += c.vy;
+          c.rot += c.vrot;
+          if (c.y > window.innerHeight + 20) {
+            c.y = -20;
+            c.x = Math.random() * window.innerWidth;
+          }
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.rotate(c.rot);
+          ctx.fillStyle = c.color;
+          ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+          ctx.restore();
+        });
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 9. GELUNG ANIMASI UTAMA (GAME LOOP)
+    // --------------------------------------------------------------------------
+    function update() {
+      // Interpolasi pergerakan lorong watak yang lancar
+      currentLanePos += (targetLane - currentLanePos) * 0.22;
+
+      if (gameState === STATE.RUNNING || gameState === STATE.START) {
+        roadScroll = (roadScroll - 0.012 + 1) % 1;
+        runCycle += 0.24;
+
+        sceneryObjects.forEach((obj) => {
+          obj.z -= 0.012;
+          if (obj.z < 0) obj.z += 1;
+        });
+
+        decorativeCars.forEach((car) => {
+          car.z -= car.speed;
+          if (car.z < 0) car.z += 1;
+        });
+      }
+
+      if (gameState === STATE.RUNNING) {
+        gateZ -= GATE_SPEED;
+
+        // Apabila pintu gerbang tiba di kedudukan pemain (z <= 0.11)
+        if (gateZ <= 0.11) {
+          gateZ = 0.11;
+          evaluateGateCollision();
+        }
+      }
+    }
+
+    function render() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const horizonY = h * 0.34;
+
+      ctx.clearRect(0, 0, w, h);
+
+      drawSkyAndCityBackdrop(w, h, horizonY);
+      const roadInfo = drawRoadAndSidewalks(w, h, horizonY);
+      drawSceneryAndCars(w, h, horizonY, roadInfo);
+      drawAnswerGates(w, h, horizonY, roadInfo);
+      drawMuslimStudentRunner(w, h, horizonY, roadInfo);
+      drawParticlesAndConfetti();
+    }
+
+    function gameLoop() {
+      update();
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Mulakan gelung animasi setelah halaman dimuatkan sepenuhnya
+    window.onload = function () {
+      resizeCanvas();
+      gameLoop();
+    };
+  </script>
+</body>
+</html>
